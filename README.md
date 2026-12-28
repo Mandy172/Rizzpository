@@ -1,63 +1,57 @@
 # CivicSort
 
-Multilingual civic complaint triage for municipal (PMC) operations.
+A resident reports a problem in English, Hindi, Marathi or Hinglish. CivicSort routes it to a department, flags uncertain cases for review and groups likely duplicates in an officer queue.
 
-Citizens report problems in **English, Hindi, Marathi or Hinglish** at `/report`. Each report is triaged for category, department and urgency, duplicate reports are grouped, and officers get a prioritized queue at `/` with dispatch and resolve actions.
+[Inspect sample data](results.json) · [Run locally](#run-locally) · [Evaluation](#evaluation-and-limits)
 
-**Team:** [Samarth G,Sujay Tudu,Manas Dhakulkar,Kritagy Gour]  
-**Event:** Hacktoberfest Hack Day
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/profile/civic-dark.png">
+  <img src="docs/profile/civic-light.png" width="100%" alt="54 sample reports in English, Hindi, Marathi and Hinglish flow to five municipal departments.">
+</picture>
+
+**What the diagram shows.** The 54 rows in [results.json](results.json) grouped by language and assigned department. Each band’s width is its report count. These are sample records, not municipal traffic.
+
+## Why group by service area first?
+
+A broken water pipe and a pothole outside the same school can look similar to a text model. Sending them to different teams is more useful than merging them. The [clustering code](backend/cluster.py) partitions reports by predicted category and department, then compares multilingual embeddings within each partition. A wrong routing decision can also keep real duplicates apart.
 
 ## How it works
 
-1. **Citizen portal** (`/report`, Next.js) sends the text and landmark to `POST /triage`. If the API is unreachable it falls back to local keyword rules, and those reports get `USR-` IDs.
-2. **Triage** (`backend/triage.py`, `backend/fast_rules.py`): obvious cases are decided by keyword rules. Everything else goes to `gemma3:4b`, an open-weight model running locally through Ollama. Each API response includes a `source` field (`fast_rules`, `model` or `fallback`).
-3. **Clustering** (`backend/cluster.py`): `bge-m3` multilingual embeddings plus cosine agglomerative clustering group duplicate reports.
-4. **Human review:** a rule-based completeness score flags uncertain reports for an officer (below 0.75, or unknown department or category).
-5. **Officer console** (`/`) reads `GET /complaints` and shows the queue and duplicate groups.
+1. The Next.js form at `/report` sends text and a landmark to [FastAPI](backend/api.py). The interface can fall back to local rules when disconnected.
+2. [Fast rules](backend/fast_rules.py) handle clear cases. [Model triage](backend/triage.py) handles others. A [completeness score](backend/schema.py) flags reports for review.
+3. The API uses bge-m3 embeddings and cosine agglomerative clustering. The [console client](frontend/lib/api.ts) fetches the queue at `/`. If clustering fails, the API can retain stored cluster IDs.
 
-## Models
+## Run locally
 
-| Role | Model | How it runs |
-|---|---|---|
-| Triage | `gemma3:4b` | Ollama, local |
-| Duplicate clustering | `bge-m3` | Ollama, local |
+Use Python 3.12, Node.js 22 with npm and [Ollama](https://ollama.com/). Start Ollama and run these commands at the repository root. The model downloads require local disk space.
 
-No paid API is needed. (`triage.py` also supports a Gemini backend through `LLM_BACKEND`. It is not what produced our results.)
+```sh
+ollama pull gemma3:4b
+ollama pull bge-m3
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+LLM_BACKEND=ollama OLLAMA_MODEL=gemma3:4b python -m uvicorn backend.api:app --host 127.0.0.1 --port 8000
+```
 
-## Run it
+In a second terminal at the repository root, start the web app.
 
-Requirements: Python 3.10+, Node.js, [Ollama](https://ollama.com).
+```sh
+cd frontend
+npm install
+NEXT_PUBLIC_API_URL=http://127.0.0.1:8000 npm run dev
+```
 
-    ollama pull gemma3:4b
-    ollama pull bge-m3
+Open [the reporting form](http://localhost:3000/report), submit a fictional report with a landmark and look for it in [the officer queue](http://localhost:3000/). Check [API health](http://127.0.0.1:8000/health) if the page is using fallback data.
 
-    python -m venv .venv && source .venv/bin/activate
-    pip install -r requirements.txt
-    LLM_BACKEND=ollama OLLAMA_MODEL=gemma3:4b python -m uvicorn backend.api:app --host 0.0.0.0 --port 8000
+## Evaluation and limits
 
-In a second terminal:
+Run `python -m unittest discover -s tests` to check schema and scoring logic. With the model service running, use `python -m eval.cluster_check` to examine grouping. See [evaluation code](eval/evaluate.py) for label comparisons.
 
-    cd frontend && npm install && npm run dev
+Rules and clustering thresholds were tuned on this same small dataset. The scores cannot estimate accuracy on new reports. Confidence measures completeness, not probability. Romanized Hinglish is a known weak spot. Photos do not reach the live queue. The Streamlit dashboard is an earlier prototype. Keep the demo local and use fictional reports.
 
-Open `http://localhost:3000/report` (citizen) and `http://localhost:3000` (officer). `POST /reset` clears live submissions between demos.
+## Team and credits
 
-## Evaluation and honest limits
+Hacktoberfest Hack Day project by Samarth G, Sujay Tudu, Manas Dhakulkar and Kritagya Gour. Manas contributed [API and console wiring](https://github.com/Mandy172/Rizzpository/commit/d5b0f96), [clustering changes](https://github.com/Mandy172/Rizzpository/commit/725e0f5) and [landmark handling](https://github.com/Mandy172/Rizzpository/commit/9952e58).
 
-- **Clustering:** tested blind (labels not used) against human-labelled duplicates: ARI 0.84 at threshold 0.25. That threshold was tuned on the same 54 complaints, so treat it as an upper bound. Run `python -m eval.cluster_check`.
-- **Triage accuracy:** `python -m eval.evaluate` scores 54/54 on our dataset. This overstates real-world accuracy, because the keyword rules were written while looking at this dataset.
-- **Confidence** is a rule-based completeness score (`compute_operational_confidence` in `backend/schema.py`), not a model probability and not calibrated. A wrong but well-formed answer can still score high.
-- Romanized Hinglish embeds worse than Devanagari Hindi or Marathi.
-- Photo upload is accepted in the citizen portal but is not yet sent to the officer console.
-- The `dashboard/` Streamlit app is an earlier prototype and is not connected to the live API.
-- A hosted frontend (e.g. Vercel) has no API behind it unless one is tunnelled. The full pipeline runs locally.
-
-## Licenses and third-party notices
-
-- Project code: see [LICENSE](LICENSE).
-- **Gemma** (`gemma3:4b`) is released by Google under the [Gemma Terms of Use](https://ai.google.dev/gemma/terms). It is open-weight, not an OSI-approved open-source license.
-- **bge-m3** is published by BAAI. Check its model card for the current license.
-- **Ollama** is open source (MIT).
-- Sample photos: attribution is in `data/photos/`.
-
-
-PPT LINK - https://drive.google.com/file/d/1F0XNTo8twnVCcCzoATdF9LqT0RMz4efj/view?usp=sharing
+[MIT license](LICENSE) · [Sample photo credits](data/photos/ATTRIBUTION.md) · [Gemma terms](https://ai.google.dev/gemma/terms) · [BAAI bge-m3 model card](https://huggingface.co/BAAI/bge-m3)
