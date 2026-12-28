@@ -1,11 +1,18 @@
 # CivicSort
 
-Multilingual civic complaint triage for municipal (PMC) operations.
+Sorts civic complaints written in English, Hindi, Marathi and Hinglish, groups the duplicates, and gives officers one ranked queue.
 
-Citizens report problems in **English, Hindi, Marathi or Hinglish** at `/report`. Each report is triaged for category, department and urgency, duplicate reports are grouped, and officers get a prioritized queue at `/` with dispatch and resolve actions.
+![The CivicSort officer console beside one ticket that groups four pothole reports in English, Hindi and Marathi](docs/images/overview.png)
 
-**Team:** [Samarth G,Sujay Tudu,Manas Dhakulkar,Kritagy Gour]  
-**Event:** Hacktoberfest Hack Day
+*The console with its bundled sample data: 54 written complaints about one Pune ward. It is a prototype, not a deployed city service.*
+
+Built at Hacktoberfest Hack Day by Samarth G, Sujay Tudu, Manas Dhakulkar and Kritagya Gour. [Slides](https://drive.google.com/file/d/1F0XNTo8twnVCcCzoATdF9LqT0RMz4efj/view?usp=sharing)
+
+## Why it is interesting
+
+- **One pothole, four reports, one ticket.** Multilingual embeddings match the same problem described in different languages.
+- **Cheap rules first, model second.** Clear cases are settled by keyword rules. Only the rest go to a small model running on your own machine.
+- **Every answer says where it came from.** A `source` field separates rules, model and fallback.
 
 ## How it works
 
@@ -39,13 +46,17 @@ In a second terminal:
 
     cd frontend && npm install && npm run dev
 
+The pinned Next.js version has a known security advisory. The first `npm run dev` stops to say so, and running it again starts the app. Upgrade Next.js before hosting this anywhere.
+
 Open `http://localhost:3000/report` (citizen) and `http://localhost:3000` (officer). `POST /reset` clears live submissions between demos.
 
 ## Evaluation and honest limits
 
 - **Clustering:** tested blind (labels not used) against human-labelled duplicates: ARI 0.84 at threshold 0.25. That threshold was tuned on the same 54 complaints, so treat it as an upper bound. Run `python -m eval.cluster_check`.
-- **Triage accuracy:** `python -m eval.evaluate` scores 54/54 on our dataset. This overstates real-world accuracy, because the keyword rules were written while looking at this dataset.
+- **Triage accuracy:** `python -m eval.evaluate` scores 54/54 on our dataset. This overstates real-world accuracy, because the keyword rules were written while looking at this dataset. All 54 stored results came from those rules, so the score says nothing about the model.
 - **Confidence** is a rule-based completeness score (`compute_operational_confidence` in `backend/schema.py`), not a model probability and not calibrated. A wrong but well-formed answer can still score high.
+- **Without Ollama** the API still starts and answers from the stored results and keyword rules, but it returns no duplicate groups, and complaints the rules miss go to manual review.
+- Dispatch and resolve change the console only. They are not saved by the API.
 - Romanized Hinglish embeds worse than Devanagari Hindi or Marathi.
 - Photo upload is accepted in the citizen portal but is not yet sent to the officer console.
 - The `dashboard/` Streamlit app is an earlier prototype and is not connected to the live API.
@@ -59,5 +70,3 @@ Open `http://localhost:3000/report` (citizen) and `http://localhost:3000` (offic
 - **Ollama** is open source (MIT).
 - Sample photos: attribution is in `data/photos/`.
 
-
-PPT LINK - https://drive.google.com/file/d/1F0XNTo8twnVCcCzoATdF9LqT0RMz4efj/view?usp=sharing
