@@ -46,8 +46,6 @@ In a second terminal:
 
     cd frontend && npm install && npm run dev
 
-The pinned Next.js version has a known security advisory. The first `npm run dev` stops to say so, and running it again starts the app. Upgrade Next.js before hosting this anywhere.
-
 Open `http://localhost:3000/report` (citizen) and `http://localhost:3000` (officer). `POST /reset` clears live submissions between demos.
 
 ## Evaluation and honest limits
