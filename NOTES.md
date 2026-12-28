@@ -13,14 +13,14 @@ Dataset & Testing Lead: **Kritagya Gour** ([@kritagyagour19](https://github.com/
   - Marathi (`mr`): 12 complaints
   - Hinglish (`hinglish`): 10 complaints
 - **Duplicate Groups:** 8 distinct groups (`DUP-01` through `DUP-08`) testing cross-lingual duplicate reporting (e.g., `DUP-01` water leak reported in EN, HI, MR).
-- **Photos:** 6 reference images with open Creative Commons licenses tracked in [ATTRIBUTION.md](file:///Users/kritagyagour/Documents/Codex/2026-10-24/wha/work/Rizzpository/data/photos/ATTRIBUTION.md).
+- **Photos:** 6 reference images with open Creative Commons licenses tracked in [ATTRIBUTION.md](data/photos/ATTRIBUTION.md).
 - **Automated Validation:** Passes `python3 eval/validate_dataset.py` with 0 errors and 0 warnings.
 
 ---
 
 ## 2. Cross-Team Schema Alignment (Kritagya ↔ Sujay ↔ Manas)
 
-To prevent breaking bugs between dataset ground truth, AI triage, and dashboard integration, canonical definitions are locked in [backend/schema.py](file:///Users/kritagyagour/Documents/Codex/2026-10-24/wha/work/Rizzpository/backend/schema.py):
+To prevent breaking bugs between dataset ground truth, AI triage, and dashboard integration, canonical definitions are locked in [backend/schema.py](backend/schema.py):
 
 | Field | Canonical Values | Notes |
 | --- | --- | --- |
